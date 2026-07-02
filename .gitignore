@@ -1,2 +1,14 @@
 docs/
 CLAUDE.md
+
+# Environments
+venv/
+.env
+
+# Python artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Vector DB
+chroma_db/

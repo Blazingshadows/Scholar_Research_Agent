@@ -1,3 +1,9 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
 PRIMARY_LLM = "gemini-2.5-flash"
 PREMIUM_LLM = "claude-sonnet-4-5"
 FALLBACK_LLM = "qwen3:14b"
@@ -9,3 +15,10 @@ CHROMA_KNOWLEDGE_BASE_COLLECTION = "knowledge_base"
 CHROMA_ANALYSIS_MEMORY_COLLECTION = "analysis_memory"
 
 TOP_K_RETRIEVAL = 5
+
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+
+# Primary LLM is retried this many times before falling back to the local model.
+LLM_PRIMARY_RETRIES = 1
