@@ -18,6 +18,7 @@ SECTION_ALIASES: Dict[str, List[str]] = {
     ],
     "results": ["results", "experiments", "experimental results", "evaluation"],
     "discussion": ["discussion"],
+    "limitations": ["limitations", "limitations and future work", "threats to validity"],
     "conclusion": ["conclusion", "conclusions", "concluding remarks"],
     "references": ["references", "bibliography"],
     "acknowledgments": ["acknowledgments", "acknowledgements"],

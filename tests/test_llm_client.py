@@ -65,3 +65,25 @@ def test_raises_when_both_primary_and_fallback_fail(monkeypatch):
 
     with pytest.raises(llm_client.LLMError):
         llm_client.generate("prompt")
+
+
+def test_fallback_disables_qwen_thinking_mode(monkeypatch):
+    captured = {}
+
+    class _FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": "fallback text"}
+
+    def fake_post(url, json, timeout):
+        captured["json"] = json
+        return _FakeResponse()
+
+    monkeypatch.setattr(llm_client.httpx, "post", fake_post)
+
+    result = llm_client._call_fallback("prompt")
+
+    assert result == "fallback text"
+    assert captured["json"]["think"] is False

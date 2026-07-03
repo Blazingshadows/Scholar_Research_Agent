@@ -21,9 +21,12 @@ def _call_primary(prompt: str) -> str:
 
 
 def _call_fallback(prompt: str) -> str:
+    # think=False: Qwen3's hybrid thinking mode adds a large reasoning
+    # preamble that isn't needed for our structured-output prompts and was
+    # blowing past the timeout (~40s vs ~1.5s for the same prompt).
     response = httpx.post(
         f"{config.OLLAMA_BASE_URL}/api/generate",
-        json={"model": config.FALLBACK_LLM, "prompt": prompt, "stream": False},
+        json={"model": config.FALLBACK_LLM, "prompt": prompt, "stream": False, "think": False},
         timeout=120,
     )
     response.raise_for_status()

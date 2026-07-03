@@ -47,6 +47,16 @@ def test_page_loads_with_title_and_no_button_before_upload():
     assert len(at.button) == 0
 
 
+def test_page_injects_report_styling():
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+
+    style_blocks = [m.value for m in at.markdown if "<style>" in m.value]
+    assert style_blocks
+    assert "font-family" in style_blocks[0]
+    assert "border-left" in style_blocks[0]  # section heading highlight
+
+
 def test_button_appears_after_file_upload():
     at = AppTest.from_file(APP_PATH)
     at.run()

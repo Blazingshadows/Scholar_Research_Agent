@@ -7,17 +7,40 @@ from schemas.limitation import Limitation
 from schemas.question import ReviewerQuestion
 from schemas.similar_paper import SimilarPaper
 
-EXECUTIVE_SUMMARY_PROMPT = """Write a concise (3-5 sentence) executive summary for a skepticism report about the paper "{title}".
+SECTION_SEPARATOR = "\n\n---\n\n"
 
-The paper makes {num_claims} claim(s), and this analysis surfaced {num_limitations} limitation(s).
+EXECUTIVE_SUMMARY_PROMPT = """Write a thorough executive summary (around 450-650 words) for a reviewer-style skepticism report about the paper "{title}".
 
-Write only the summary paragraph - no heading, no bullet points, no commentary about these instructions.
+Ground everything in the material below - do not invent claims, evidence, or limitations that are not listed.
+
+Claims made by the paper:
+{claims_block}
+
+Evidence gathered for these claims:
+{evidence_block}
+
+Limitations identified:
+{limitations_block}
+
+Reviewer questions raised:
+{questions_block}
+
+Cover:
+1. A short opening paragraph on what the paper is about and what it claims to contribute.
+2. A claim-by-claim walkthrough of how well each claim is (or is not) backed by the gathered evidence - use a bullet list here, one bullet per claim, for readability.
+3. A paragraph or bullet list on the most significant limitations and open concerns a reader should weigh before trusting the paper's conclusions.
+4. A short closing paragraph orienting the reader to the rest of the report.
+
+Mix flowing paragraphs with bullet points where bullets aid readability (especially the claim-by-claim walkthrough) - do not write it as one dense wall of prose. Write only the summary content - no top-level heading, no meta-commentary about these instructions.
 """
 
-OVERALL_ASSESSMENT_PROMPT = """You are writing the "Overall Assessment" section of a reviewer-style skepticism report. Ground every statement in the material below - do not invent new critiques, claims, or limitations that are not already present.
+OVERALL_ASSESSMENT_PROMPT = """You are writing the "Overall Assessment" section of a reviewer-style skepticism report - the final, evaluative verdict, not a restatement of the executive summary that precedes it. Ground every statement in the material below - do not invent new critiques, claims, evidence, or limitations that are not already present.
 
 Claims:
 {claims_block}
+
+Evidence gathered for these claims:
+{evidence_block}
 
 Limitations already identified:
 {limitations_block}
@@ -25,7 +48,16 @@ Limitations already identified:
 Reviewer questions already raised:
 {questions_block}
 
-Write a short (3-6 sentence) overall assessment synthesizing the above. Do not introduce new limitations or questions not listed above. Do not declare any claim true or false - describe the overall strength/weakness of the evidence base as presented.
+Write a thorough assessment (around 450-650 words total) structured with exactly these markdown sub-headings (use "### " for each, in this order):
+
+### Strength of Evidence
+Synthesize how well, on the whole, the claims are backed by evidence - which are well-supported, which are weak or unsupported, and why that matters. A short bullet list of claim-by-claim verdicts is welcome here alongside your synthesis.
+
+### Key Concerns
+Synthesize the most consequential limitations and open questions from above into a coherent picture of what is uncertain or missing. Bullet points are welcome for listing distinct concerns.
+
+### Verdict
+A closing judgment, in prose, on the overall trustworthiness and completeness of the paper's claims as presented. Describe the strength/weakness of the evidence base - do not declare any individual claim true or false, and do not introduce anything not already listed above.
 """
 
 
@@ -42,16 +74,27 @@ class ReportAgent:
         similar_papers: List[SimilarPaper],
     ) -> str:
         evidence_by_claim = self._group_evidence_by_claim(evidence)
+        claims_block = self._claims_block(claims)
+        evidence_block = self._evidence_block(claims, evidence_by_claim)
+        limitations_block = self._limitations_block_text(limitations)
+        questions_block = self._questions_block_text(questions)
 
         sections = [
-            self._executive_summary_section(paper_metadata, claims, limitations),
+            self._executive_summary_section(
+                paper_metadata, claims_block, evidence_block, limitations_block, questions_block
+            ),
             self._main_claims_section(claims),
             self._evidence_mapping_section(claims, evidence_by_claim),
             self._limitations_section(limitations),
             self._reviewer_questions_section(questions),
-            self._overall_assessment_section(claims, limitations, questions),
+            self._overall_assessment_section(claims_block, evidence_block, limitations_block, questions_block),
         ]
-        return "\n\n".join(sections)
+        return SECTION_SEPARATOR.join(sections)
+
+    @staticmethod
+    def _cell(text: str) -> str:
+        """Escape text for safe use inside a markdown table cell."""
+        return text.replace("|", "\\|").replace("\n", " ").strip()
 
     @staticmethod
     def _group_evidence_by_claim(evidence: List[Evidence]) -> Dict[str, List[Evidence]]:
@@ -61,68 +104,111 @@ class ReportAgent:
         return grouped
 
     @staticmethod
-    def _executive_summary_section(paper_metadata: Dict, claims: List[Claim], limitations: List[Limitation]) -> str:
-        prompt = EXECUTIVE_SUMMARY_PROMPT.format(
-            title=paper_metadata.get("title", "Untitled Paper"),
-            num_claims=len(claims),
-            num_limitations=len(limitations),
-        )
-        summary = llm_client.generate(prompt).strip()
-        return f"## Executive Summary\n\n{summary}"
-
-    @staticmethod
-    def _main_claims_section(claims: List[Claim]) -> str:
+    def _claims_block(claims: List[Claim]) -> str:
         if not claims:
-            lines = ["No claims were extracted."]
-        else:
-            lines = [f"- **{c.id}** ({c.claim_type.value}, {c.section}): {c.text}" for c in claims]
-        return "## Main Claims\n\n" + "\n".join(lines)
+            return "None"
+        return "\n".join(f"- {c.id} ({c.claim_type.value}, {c.section}): {c.text}" for c in claims)
 
     @staticmethod
-    def _evidence_mapping_section(claims: List[Claim], evidence_by_claim: Dict[str, List[Evidence]]) -> str:
+    def _evidence_block(claims: List[Claim], evidence_by_claim: Dict[str, List[Evidence]]) -> str:
         lines = []
         for c in claims:
             entries = evidence_by_claim.get(c.id, [])
             if not entries:
-                lines.append(f"- **{c.id}**: no evidence retrieved")
+                lines.append(f"- {c.id}: no evidence retrieved")
                 continue
             for e in entries:
-                lines.append(f"- **{c.id}** [{e.support_strength.value}] ({e.source_section}): {e.evidence_text}")
-        if not lines:
-            lines = ["No evidence mapping available."]
-        return "## Evidence Mapping\n\n" + "\n".join(lines)
+                lines.append(f"- {c.id} ({e.support_strength.value}): {e.evidence_text}")
+        return "\n".join(lines) if lines else "None"
 
     @staticmethod
-    def _limitations_section(limitations: List[Limitation]) -> str:
+    def _limitations_block_text(limitations: List[Limitation]) -> str:
         if not limitations:
-            lines = ["No limitations identified."]
-        else:
-            lines = [
-                f"- [{l.type.value}] {l.description}" + (f" (related to {l.related_claim})" if l.related_claim else "")
-                for l in limitations
-            ]
-        return "## Limitations\n\n" + "\n".join(lines)
+            return "None"
+        return "\n".join(f"- [{l.type.value}] {l.description}" for l in limitations)
+
+    @staticmethod
+    def _questions_block_text(questions: List[ReviewerQuestion]) -> str:
+        if not questions:
+            return "None"
+        return "\n".join(f"- {q.question}" for q in questions)
+
+    @staticmethod
+    def _executive_summary_section(
+        paper_metadata: Dict, claims_block: str, evidence_block: str, limitations_block: str, questions_block: str
+    ) -> str:
+        prompt = EXECUTIVE_SUMMARY_PROMPT.format(
+            title=paper_metadata.get("title", "Untitled Paper"),
+            claims_block=claims_block,
+            evidence_block=evidence_block,
+            limitations_block=limitations_block,
+            questions_block=questions_block,
+        )
+        summary = llm_client.generate(prompt).strip()
+        return f"## Executive Summary\n\n{summary}"
+
+    @classmethod
+    def _main_claims_section(cls, claims: List[Claim]) -> str:
+        if not claims:
+            return "## Main Claims\n\nNo claims were extracted."
+
+        header = "| ID | Type | Section | Claim |\n|---|---|---|---|"
+        rows = [
+            f"| **{c.id}** | {c.claim_type.value.replace('_', ' ').title()} | {c.section} | {cls._cell(c.text)} |"
+            for c in claims
+        ]
+        return "## Main Claims\n\n" + "\n".join([header, *rows])
+
+    @classmethod
+    def _evidence_mapping_section(cls, claims: List[Claim], evidence_by_claim: Dict[str, List[Evidence]]) -> str:
+        rows = []
+        for c in claims:
+            entries = evidence_by_claim.get(c.id, [])
+            if not entries:
+                rows.append(f"| **{c.id}** | - | - | no evidence retrieved |")
+                continue
+            for e in entries:
+                rows.append(
+                    f"| **{c.id}** | **{e.support_strength.value}** | {e.source_section} | {cls._cell(e.evidence_text)} |"
+                )
+
+        if not rows:
+            return "## Evidence Mapping\n\nNo evidence mapping available."
+
+        header = "| Claim | Strength | Section | Evidence |\n|---|---|---|---|"
+        return "## Evidence Mapping\n\n" + "\n".join([header, *rows])
+
+    @classmethod
+    def _limitations_section(cls, limitations: List[Limitation]) -> str:
+        if not limitations:
+            return "## Limitations\n\nNo limitations identified."
+
+        header = "| Type | Description | Related Claim |\n|---|---|---|"
+        rows = [
+            f"| {l.type.value.title()} | {cls._cell(l.description)} | {l.related_claim or '-'} |" for l in limitations
+        ]
+        return "## Limitations\n\n" + "\n".join([header, *rows])
 
     @staticmethod
     def _reviewer_questions_section(questions: List[ReviewerQuestion]) -> str:
         if not questions:
-            lines = ["No reviewer questions generated."]
-        else:
-            lines = [
-                f"- {q.question}" + (f" (related to {q.related_claim})" if q.related_claim else "") for q in questions
-            ]
+            return "## Reviewer Questions\n\nNo reviewer questions generated."
+
+        lines = [
+            f"{i}. {q.question}" + (f" *(related to {q.related_claim})*" if q.related_claim else "")
+            for i, q in enumerate(questions, start=1)
+        ]
         return "## Reviewer Questions\n\n" + "\n".join(lines)
 
     @staticmethod
     def _overall_assessment_section(
-        claims: List[Claim],
-        limitations: List[Limitation],
-        questions: List[ReviewerQuestion],
+        claims_block: str, evidence_block: str, limitations_block: str, questions_block: str
     ) -> str:
         prompt = OVERALL_ASSESSMENT_PROMPT.format(
-            claims_block="\n".join(f"- {c.id}: {c.text}" for c in claims) or "None",
-            limitations_block="\n".join(f"- {l.description}" for l in limitations) or "None",
-            questions_block="\n".join(f"- {q.question}" for q in questions) or "None",
+            claims_block=claims_block,
+            evidence_block=evidence_block,
+            limitations_block=limitations_block,
+            questions_block=questions_block,
         )
         assessment = llm_client.generate(prompt).strip()
         return f"## Overall Assessment\n\n{assessment}"

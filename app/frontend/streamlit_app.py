@@ -4,6 +4,57 @@ import streamlit as st
 import config
 
 st.set_page_config(page_title="AI Research Paper Skeptic Agent", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    [data-testid="stMarkdownContainer"], .stMarkdown {
+        font-family: Georgia, "Source Serif Pro", "Times New Roman", serif;
+        font-size: 1.05rem;
+        line-height: 1.7;
+    }
+    [data-testid="stMarkdownContainer"] h2, .stMarkdown h2 {
+        margin-top: 2.5rem;
+        padding: 0.5rem 1rem;
+        background-color: #eef2f7;
+        border-left: 6px solid #2b6cb0;
+        border-radius: 4px;
+        color: #1a365d;
+    }
+    [data-testid="stMarkdownContainer"] h3, .stMarkdown h3 {
+        margin-top: 1.5rem;
+        color: #2b6cb0;
+        border-bottom: 2px solid #cbd5e0;
+        padding-bottom: 0.25rem;
+    }
+    [data-testid="stMarkdownContainer"] hr, .stMarkdown hr {
+        border: none;
+        border-top: 2px solid #e2e8f0;
+        margin: 2rem 0;
+    }
+    [data-testid="stMarkdownContainer"] table, .stMarkdown table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 1rem 0;
+    }
+    [data-testid="stMarkdownContainer"] th, .stMarkdown th {
+        background-color: #2b6cb0;
+        color: white;
+        padding: 0.5rem 0.75rem;
+        text-align: left;
+    }
+    [data-testid="stMarkdownContainer"] td, .stMarkdown td {
+        padding: 0.5rem 0.75rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    [data-testid="stMarkdownContainer"] tr:nth-child(even), .stMarkdown tr:nth-child(even) {
+        background-color: #f7fafc;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("AI Research Paper Skeptic Agent")
 st.caption("Upload a research paper PDF to get a reviewer-style skepticism report.")
 

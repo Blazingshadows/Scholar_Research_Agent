@@ -69,5 +69,5 @@ def memory_write_node(state: WorkingMemory) -> dict:
 
 
 def _extract_executive_summary(report: str) -> str:
-    match = re.search(r"## Executive Summary\n\n(.*?)(?=\n\n## |\Z)", report, re.DOTALL)
+    match = re.search(r"## Executive Summary\n\n(.*?)(?=\n\n---\n\n|\Z)", report, re.DOTALL)
     return match.group(1).strip() if match else ""

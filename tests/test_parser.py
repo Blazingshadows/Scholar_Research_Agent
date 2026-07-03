@@ -96,3 +96,17 @@ def test_parse_sections_repeated_heading_concatenates():
     text = "Results\nFirst chunk.\nDiscussion\nSome talk.\nResults\nSecond chunk.\n"
     sections = parse_sections(text)
     assert sections["results"] == "First chunk.\nSecond chunk."
+
+
+def test_parse_sections_limitations_is_its_own_section():
+    text = "Results\nWe improve accuracy by 12%.\nLimitations\nOnly one dataset was evaluated.\nConclusion\nWe conclude W.\n"
+    sections = parse_sections(text)
+    assert sections["results"] == "We improve accuracy by 12%."
+    assert sections["limitations"] == "Only one dataset was evaluated."
+    assert sections["conclusion"] == "We conclude W."
+
+
+def test_parse_sections_limitations_and_future_work_alias():
+    text = "Limitations and Future Work\nSmall sample size.\n"
+    sections = parse_sections(text)
+    assert sections["limitations"] == "Small sample size."
