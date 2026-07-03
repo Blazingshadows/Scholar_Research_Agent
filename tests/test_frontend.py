@@ -6,6 +6,8 @@ from streamlit.testing.v1 import AppTest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from agents.report_agent import SECTION_SEPARATOR
+
 APP_PATH = str(Path(__file__).parent.parent / "app" / "frontend" / "streamlit_app.py")
 
 
@@ -30,7 +32,12 @@ def _successful_payload():
         "limitations": [],
         "questions": [],
         "similar_papers": [{"paper_id": "paper_2", "title": "Related Paper", "similarity_score": 0.8}],
-        "final_report": "## Executive Summary\n\nSummary text.\n\n## Main Claims\n\n- claim_1",
+        "final_report": SECTION_SEPARATOR.join(
+            [
+                "## Executive Summary\n\nSummary text.",
+                "## Main Claims\n\n- claim_1",
+            ]
+        ),
     }
 
 
@@ -75,7 +82,20 @@ def test_successful_analysis_renders_report(monkeypatch):
     at.button[0].click().run()
 
     assert len(at.exception) == 0
-    assert any("Executive Summary" in m.value for m in at.markdown)
+    assert any("Summary text." in m.value for m in at.markdown)
+
+
+def test_report_is_split_into_per_section_expanders(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _FakeResponse(200, _successful_payload()))
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    labels = [e.label for e in at.expander]
+    assert "Executive Summary" in labels
+    assert "Main Claims" in labels
 
 
 def test_similar_papers_shown_in_expander(monkeypatch):

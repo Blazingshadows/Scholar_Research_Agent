@@ -2,6 +2,7 @@ import httpx
 import streamlit as st
 
 import config
+from agents.report_agent import SECTION_SEPARATOR
 
 st.set_page_config(page_title="AI Research Paper Skeptic Agent", layout="wide")
 
@@ -85,6 +86,11 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+def _section_title(section_markdown: str) -> str:
+    first_line = section_markdown.strip().splitlines()[0] if section_markdown.strip() else ""
+    return first_line.lstrip("#").strip() or "Report Section"
+
+
 st.title("AI Research Paper Skeptic Agent")
 st.caption("Upload a research paper PDF to get a reviewer-style skepticism report.")
 
@@ -109,8 +115,16 @@ if uploaded_file is not None and st.button("Analyze Paper"):
                 st.error(f"Analysis failed ({response.status_code}): {detail}")
             else:
                 data = response.json()
+                report = data["final_report"]
 
-                st.markdown(data["final_report"])
+                # Split into per-section expanders (collapsed by default,
+                # except Executive Summary) rather than one long wall of
+                # text, since the full report can run to several thousand
+                # words.
+                for section_markdown in report.split(SECTION_SEPARATOR):
+                    title = _section_title(section_markdown)
+                    with st.expander(title, expanded=(title == "Executive Summary")):
+                        st.markdown(section_markdown)
 
                 similar_papers = data.get("similar_papers", [])
                 with st.expander(f"Similar Papers Found ({len(similar_papers)})"):
