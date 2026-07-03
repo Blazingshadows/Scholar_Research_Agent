@@ -59,12 +59,35 @@ def config_retries_plus_one():
     return config.LLM_PRIMARY_RETRIES + 1
 
 
+def test_retries_fallback_once_before_giving_up(monkeypatch):
+    monkeypatch.setattr(llm_client, "_call_primary", lambda prompt: (_ for _ in ()).throw(RuntimeError("primary down")))
+
+    attempts = []
+
+    def flaky_fallback(prompt):
+        attempts.append(1)
+        if len(attempts) < 2:
+            raise RuntimeError("transient ollama failure")
+        return "fallback response after retry"
+
+    monkeypatch.setattr(llm_client, "_call_fallback", flaky_fallback)
+
+    result = llm_client.generate("prompt")
+
+    assert result == "fallback response after retry"
+    assert len(attempts) == 2  # initial attempt + 1 retry
+
+
 def test_raises_when_both_primary_and_fallback_fail(monkeypatch):
     monkeypatch.setattr(llm_client, "_call_primary", lambda prompt: (_ for _ in ()).throw(RuntimeError("primary down")))
     monkeypatch.setattr(llm_client, "_call_fallback", lambda prompt: (_ for _ in ()).throw(RuntimeError("ollama down")))
 
-    with pytest.raises(llm_client.LLMError):
+    with pytest.raises(llm_client.LLMError) as exc_info:
         llm_client.generate("prompt")
+
+    message = str(exc_info.value)
+    assert "Gemini (primary) failed: primary down" in message
+    assert "Ollama (fallback) failed: ollama down" in message
 
 
 def test_fallback_disables_qwen_thinking_mode(monkeypatch):

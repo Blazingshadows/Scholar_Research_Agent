@@ -7,6 +7,7 @@ import chromadb
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import memory.long_term_memory as long_term_memory
+import memory.report_cache as report_cache
 import rag.retrieval as retrieval
 from orchestrator.graph import run_pipeline
 
@@ -51,6 +52,10 @@ def _use_fake_backends(monkeypatch):
     memory_client.reset()
     monkeypatch.setattr(long_term_memory, "_get_client", lambda: memory_client)
     monkeypatch.setattr(long_term_memory, "embed_texts", _fake_embed)
+
+    cache_client = chromadb.EphemeralClient(settings=chromadb.config.Settings(allow_reset=True))
+    cache_client.reset()
+    monkeypatch.setattr(report_cache, "_get_client", lambda: cache_client)
 
     monkeypatch.setattr("agents.llm_client.generate", _fake_llm_dispatch)
 
@@ -100,3 +105,41 @@ def test_pipeline_handles_empty_sections(monkeypatch):
     assert result.limitations == []
     assert result.questions == []
     assert "No claims were extracted." in result.final_report
+
+
+def test_second_run_with_same_paper_id_is_served_from_cache(monkeypatch):
+    _use_fake_backends(monkeypatch)
+
+    paper_metadata = {"paper_id": "paper_1", "title": "A Transformer Accuracy Paper"}
+    sections = {"results": "Our model improves accuracy by 12% on the benchmark dataset."}
+
+    first = run_pipeline(paper_metadata, sections)
+
+    def _fail_if_called(prompt):
+        raise AssertionError("LLM should not be called on a cache hit")
+
+    monkeypatch.setattr("agents.llm_client.generate", _fail_if_called)
+
+    second = run_pipeline(paper_metadata, sections)
+
+    assert second.final_report == first.final_report
+    assert len(second.claims) == len(first.claims)
+
+
+def test_different_paper_id_is_not_served_from_stale_cache(monkeypatch):
+    _use_fake_backends(monkeypatch)
+
+    run_pipeline({"paper_id": "paper_1", "title": "First Paper"}, {"results": "text"})
+
+    calls = []
+    original_dispatch = _fake_llm_dispatch
+
+    def _tracking_dispatch(prompt):
+        calls.append(prompt)
+        return original_dispatch(prompt)
+
+    monkeypatch.setattr("agents.llm_client.generate", _tracking_dispatch)
+
+    run_pipeline({"paper_id": "paper_2", "title": "Second Paper"}, {"results": "text"})
+
+    assert len(calls) > 0  # a genuinely different paper still runs the real pipeline

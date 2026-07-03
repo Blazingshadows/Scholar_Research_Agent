@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import memory.long_term_memory as long_term_memory
+import memory.report_cache as report_cache
 import rag.retrieval as retrieval
 from app.backend.main import app
 
@@ -56,6 +57,12 @@ def _fake_llm_dispatch(prompt: str) -> str:
     raise AssertionError(f"Unexpected prompt sent to LLM: {prompt[:200]}")
 
 
+def _use_fake_cache(monkeypatch):
+    cache_client = chromadb.EphemeralClient(settings=chromadb.config.Settings(allow_reset=True))
+    cache_client.reset()
+    monkeypatch.setattr(report_cache, "_get_client", lambda: cache_client)
+
+
 def _use_fake_backends(monkeypatch):
     retrieval_client = chromadb.EphemeralClient(settings=chromadb.config.Settings(allow_reset=True))
     retrieval_client.reset()
@@ -66,6 +73,8 @@ def _use_fake_backends(monkeypatch):
     memory_client.reset()
     monkeypatch.setattr(long_term_memory, "_get_client", lambda: memory_client)
     monkeypatch.setattr(long_term_memory, "embed_texts", _fake_embed)
+
+    _use_fake_cache(monkeypatch)
 
     monkeypatch.setattr("agents.llm_client.generate", _fake_llm_dispatch)
 
@@ -130,3 +139,52 @@ def test_analyze_returns_502_when_pipeline_fails(monkeypatch):
     response = client.post("/analyze", files={"file": ("paper.pdf", pdf_bytes, "application/pdf")})
 
     assert response.status_code == 502
+
+
+def test_analyze_502_shows_both_primary_and_fallback_failures(monkeypatch):
+    # Claim Agent's first LLM call fails before any retrieval/memory backend is
+    # touched, so this doesn't need _use_fake_backends - just the real
+    # generate() retry/fallback logic, patched at the lowest level. The cache
+    # check still runs first though, so it needs mocking regardless.
+    _use_fake_cache(monkeypatch)
+
+    import agents.llm_client as llm_client
+
+    monkeypatch.setattr(llm_client, "_call_primary", lambda prompt: (_ for _ in ()).throw(RuntimeError("gemini quota exceeded")))
+    monkeypatch.setattr(llm_client, "_call_fallback", lambda prompt: (_ for _ in ()).throw(RuntimeError("ollama unreachable")))
+
+    pdf_bytes = _make_pdf_bytes(SAMPLE_TEXT)
+    response = client.post("/analyze", files={"file": ("paper.pdf", pdf_bytes, "application/pdf")})
+
+    assert response.status_code == 502
+    detail = response.json()["detail"]
+    assert "Gemini (primary) failed: gemini quota exceeded" in detail
+    assert "Ollama (fallback) failed: ollama unreachable" in detail
+
+
+def test_same_pdf_bytes_get_the_same_paper_id(monkeypatch):
+    _use_fake_backends(monkeypatch)
+    pdf_bytes = _make_pdf_bytes(SAMPLE_TEXT)
+
+    first = client.post("/analyze", files={"file": ("paper.pdf", pdf_bytes, "application/pdf")})
+    second = client.post("/analyze", files={"file": ("paper.pdf", pdf_bytes, "application/pdf")})
+
+    assert first.json()["paper_metadata"]["paper_id"] == second.json()["paper_metadata"]["paper_id"]
+
+
+def test_reuploading_same_pdf_is_served_from_cache_without_llm_calls(monkeypatch):
+    _use_fake_backends(monkeypatch)
+    pdf_bytes = _make_pdf_bytes(SAMPLE_TEXT)
+
+    first = client.post("/analyze", files={"file": ("paper.pdf", pdf_bytes, "application/pdf")})
+    assert first.status_code == 200
+
+    def _fail_if_called(prompt):
+        raise AssertionError("LLM should not be called on a cache hit")
+
+    monkeypatch.setattr("agents.llm_client.generate", _fail_if_called)
+
+    second = client.post("/analyze", files={"file": ("paper.pdf", pdf_bytes, "application/pdf")})
+
+    assert second.status_code == 200
+    assert second.json()["final_report"] == first.json()["final_report"]

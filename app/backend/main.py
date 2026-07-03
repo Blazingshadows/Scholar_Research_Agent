@@ -1,4 +1,4 @@
-import uuid
+import hashlib
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
@@ -36,7 +36,9 @@ async def analyze_paper(file: UploadFile = File(...)) -> WorkingMemory:
 
     paper_metadata = {
         **metadata,
-        "paper_id": str(uuid.uuid4()),
+        # Content hash (not a random id) so re-uploading the same paper
+        # resolves to the same cache entry in orchestrator.run_pipeline.
+        "paper_id": hashlib.sha256(pdf_bytes).hexdigest(),
         "title": metadata.get("title") or file.filename or "Untitled Paper",
     }
 

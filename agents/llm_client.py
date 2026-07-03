@@ -34,17 +34,21 @@ def _call_fallback(prompt: str) -> str:
 
 
 def generate(prompt: str) -> str:
-    """Generate text for prompt, retrying the primary LLM before falling back."""
-    last_error: Exception | None = None
+    """Generate text for prompt, retrying the primary LLM before falling back, and retrying the fallback too."""
+    primary_error: Exception | None = None
     for _ in range(config.LLM_PRIMARY_RETRIES + 1):
         try:
             return _call_primary(prompt)
         except Exception as e:
-            last_error = e
+            primary_error = e
 
-    try:
-        return _call_fallback(prompt)
-    except Exception as fallback_error:
-        raise LLMError(
-            f"Primary LLM failed ({last_error}); fallback LLM also failed ({fallback_error})"
-        ) from fallback_error
+    fallback_error: Exception | None = None
+    for _ in range(config.LLM_FALLBACK_RETRIES + 1):
+        try:
+            return _call_fallback(prompt)
+        except Exception as e:
+            fallback_error = e
+
+    raise LLMError(
+        f"- Gemini (primary) failed: {primary_error}\n- Ollama (fallback) failed: {fallback_error}"
+    ) from fallback_error
