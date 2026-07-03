@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List
 
 from agents import llm_client
@@ -79,15 +80,26 @@ class ReportAgent:
         limitations_block = self._limitations_block_text(limitations)
         questions_block = self._questions_block_text(questions)
 
+        # Executive Summary and Overall Assessment are two independent LLM
+        # calls - neither depends on the other's output - so run them
+        # concurrently instead of paying for both sequentially.
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            executive_summary_future = executor.submit(
+                self._executive_summary_section, paper_metadata, claims_block, evidence_block, limitations_block, questions_block
+            )
+            overall_assessment_future = executor.submit(
+                self._overall_assessment_section, claims_block, evidence_block, limitations_block, questions_block
+            )
+            executive_summary = executive_summary_future.result()
+            overall_assessment = overall_assessment_future.result()
+
         sections = [
-            self._executive_summary_section(
-                paper_metadata, claims_block, evidence_block, limitations_block, questions_block
-            ),
+            executive_summary,
             self._main_claims_section(claims),
             self._evidence_mapping_section(claims, evidence_by_claim),
             self._limitations_section(limitations),
             self._reviewer_questions_section(questions),
-            self._overall_assessment_section(claims_block, evidence_block, limitations_block, questions_block),
+            overall_assessment,
         ]
         return SECTION_SEPARATOR.join(sections)
 

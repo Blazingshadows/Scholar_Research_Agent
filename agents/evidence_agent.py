@@ -1,5 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List
 
+import config
 from agents import llm_client
 from rag import chunking, retrieval
 from schemas.claim import Claim
@@ -28,32 +30,33 @@ class EvidenceAgent:
         chunks = chunking.chunk_sections(sections)
         retrieval.index_paper_chunks(paper_id, chunks)
 
-        evidence: List[Evidence] = []
-        for claim in claims:
-            matches = retrieval.retrieve_relevant_chunks(paper_id, claim.text, top_k=1)
-            if not matches:
-                evidence.append(
-                    Evidence(
-                        claim_id=claim.id,
-                        evidence_text=NO_EVIDENCE_TEXT,
-                        source_section=claim.section,
-                        support_strength=SupportStrength.WEAK,
-                    )
-                )
-                continue
+        if not claims:
+            return []
 
-            best = matches[0]
-            strength = self._assess_strength(claim.text, best["text"])
-            evidence.append(
-                Evidence(
-                    claim_id=claim.id,
-                    evidence_text=best["text"],
-                    source_section=best["section"],
-                    support_strength=strength,
-                )
+        def _build(claim: Claim) -> Evidence:
+            return self._build_evidence(paper_id, claim)
+
+        with ThreadPoolExecutor(max_workers=min(len(claims), config.MAX_PARALLEL_LLM_CALLS)) as executor:
+            return list(executor.map(_build, claims))
+
+    def _build_evidence(self, paper_id: str, claim: Claim) -> Evidence:
+        matches = retrieval.retrieve_relevant_chunks(paper_id, claim.text, top_k=1)
+        if not matches:
+            return Evidence(
+                claim_id=claim.id,
+                evidence_text=NO_EVIDENCE_TEXT,
+                source_section=claim.section,
+                support_strength=SupportStrength.WEAK,
             )
 
-        return evidence
+        best = matches[0]
+        strength = self._assess_strength(claim.text, best["text"])
+        return Evidence(
+            claim_id=claim.id,
+            evidence_text=best["text"],
+            source_section=best["section"],
+            support_strength=strength,
+        )
 
     @staticmethod
     def _assess_strength(claim_text: str, evidence_text: str) -> SupportStrength:

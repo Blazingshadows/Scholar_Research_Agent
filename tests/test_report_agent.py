@@ -1,4 +1,5 @@
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -20,6 +21,15 @@ def _llm_stub(monkeypatch):
 
     monkeypatch.setattr("agents.report_agent.llm_client.generate", fake_generate)
     return calls
+
+
+def _find_prompt(calls, marker):
+    """Locate the prompt containing marker - Executive Summary and Overall
+    Assessment now run concurrently, so their calls don't land in a
+    guaranteed order in the shared `calls` list."""
+    matches = [c for c in calls if marker in c]
+    assert len(matches) == 1, f"Expected exactly one prompt containing {marker!r}, found {len(matches)}"
+    return matches[0]
 
 
 def test_report_includes_all_six_section_headings(monkeypatch):
@@ -135,7 +145,7 @@ def test_overall_assessment_prompt_grounded_in_provided_material(monkeypatch):
 
     ReportAgent().generate_report({"title": "Test Paper"}, claims, [], limitations, questions, [])
 
-    overall_assessment_prompt = calls[1]
+    overall_assessment_prompt = _find_prompt(calls, "Overall Assessment")
     assert "Our model improves accuracy" in overall_assessment_prompt
     assert "Only one dataset" in overall_assessment_prompt
     assert "Why no baseline?" in overall_assessment_prompt
@@ -152,7 +162,7 @@ def test_executive_summary_prompt_grounded_in_provided_material(monkeypatch):
 
     ReportAgent().generate_report({"title": "My Great Paper"}, claims, [], limitations, [], [])
 
-    executive_summary_prompt = calls[0]
+    executive_summary_prompt = _find_prompt(calls, "Write a thorough executive summary")
     assert "My Great Paper" in executive_summary_prompt
     assert "Our model improves accuracy" in executive_summary_prompt
     assert "Only one dataset" in executive_summary_prompt
@@ -163,5 +173,23 @@ def test_missing_title_defaults_gracefully(monkeypatch):
     calls = _llm_stub(monkeypatch)
     report = ReportAgent().generate_report({}, [], [], [], [], [])
 
-    assert "Untitled Paper" in calls[0]
+    executive_summary_prompt = _find_prompt(calls, "Write a thorough executive summary")
+    assert "Untitled Paper" in executive_summary_prompt
     assert "## Executive Summary" in report
+
+
+def test_executive_summary_and_overall_assessment_run_concurrently(monkeypatch):
+    call_delay = 0.2
+
+    def _slow_generate(prompt):
+        time.sleep(call_delay)
+        return "Generated text"
+
+    monkeypatch.setattr("agents.report_agent.llm_client.generate", _slow_generate)
+
+    start = time.monotonic()
+    ReportAgent().generate_report({"title": "Test Paper"}, [], [], [], [], [])
+    elapsed = time.monotonic() - start
+
+    # 2 calls sequentially would take ~2 * call_delay; concurrently, ~1 * call_delay.
+    assert elapsed < call_delay * 1.8

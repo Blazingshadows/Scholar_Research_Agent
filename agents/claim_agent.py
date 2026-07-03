@@ -1,7 +1,9 @@
 import json
 import re
-from typing import Dict, List
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, List, Tuple
 
+import config
 from agents import llm_client
 from schemas.claim import Claim
 from schemas.enums import ClaimType
@@ -33,13 +35,21 @@ class ClaimAgent:
     """Extracts and deduplicates research claims from paper sections."""
 
     def extract_claims(self, sections: Dict[str, str]) -> List[Claim]:
+        non_empty = [(section, text) for section, text in sections.items() if text and text.strip()]
+        if not non_empty:
+            return []
+
+        with ThreadPoolExecutor(max_workers=min(len(non_empty), config.MAX_PARALLEL_LLM_CALLS)) as executor:
+            per_section_results = executor.map(self._extract_from_section_tuple, non_empty)
+
         raw_claims: List[dict] = []
-        for section, text in sections.items():
-            if not text or not text.strip():
-                continue
-            raw_claims.extend(self._extract_from_section(section, text))
+        for result in per_section_results:
+            raw_claims.extend(result)
 
         return self._deduplicate(raw_claims)
+
+    def _extract_from_section_tuple(self, section_and_text: Tuple[str, str]) -> List[dict]:
+        return self._extract_from_section(*section_and_text)
 
     def _extract_from_section(self, section: str, text: str) -> List[dict]:
         prompt = PROMPT_TEMPLATE.format(

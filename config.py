@@ -29,3 +29,8 @@ LLM_PRIMARY_RETRIES = 1
 # Fallback LLM is retried this many times before giving up entirely - Ollama
 # has been observed to transiently 500 (e.g. mid model load/unload).
 LLM_FALLBACK_RETRIES = 1
+
+# Caps how many LLM calls an agent (Claim/Evidence) fans out concurrently,
+# so a paper with many sections/claims doesn't spawn unbounded threads or
+# burst past Gemini's per-minute rate limit any harder than necessary.
+MAX_PARALLEL_LLM_CALLS = 5
