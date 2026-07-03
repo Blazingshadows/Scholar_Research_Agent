@@ -20,5 +20,7 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+
 # Primary LLM is retried this many times before falling back to the local model.
 LLM_PRIMARY_RETRIES = 1

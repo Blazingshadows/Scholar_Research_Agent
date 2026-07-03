@@ -1,0 +1,122 @@
+import sys
+from pathlib import Path
+
+import httpx
+from streamlit.testing.v1 import AppTest
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+APP_PATH = str(Path(__file__).parent.parent / "app" / "frontend" / "streamlit_app.py")
+
+
+class _FakeResponse:
+    def __init__(self, status_code, payload):
+        self.status_code = status_code
+        self._payload = payload
+        self.text = str(payload)
+
+    def json(self):
+        return self._payload
+
+
+def _successful_payload():
+    return {
+        "paper_metadata": {"paper_id": "paper_1", "title": "Test Paper"},
+        "sections": {"results": "text"},
+        "claims": [
+            {"id": "claim_1", "text": "Our model improves accuracy", "section": "results", "claim_type": "performance"}
+        ],
+        "evidence": [],
+        "limitations": [],
+        "questions": [],
+        "similar_papers": [{"paper_id": "paper_2", "title": "Related Paper", "similarity_score": 0.8}],
+        "final_report": "## Executive Summary\n\nSummary text.\n\n## Main Claims\n\n- claim_1",
+    }
+
+
+def _upload_and_run(at):
+    at.file_uploader[0].set_value(("paper.pdf", b"fake pdf bytes", "application/pdf"))
+    at.run()
+
+
+def test_page_loads_with_title_and_no_button_before_upload():
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+
+    assert at.title[0].value == "AI Research Paper Skeptic Agent"
+    assert len(at.button) == 0
+
+
+def test_button_appears_after_file_upload():
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+
+    assert len(at.button) == 1
+
+
+def test_successful_analysis_renders_report(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _FakeResponse(200, _successful_payload()))
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    assert len(at.exception) == 0
+    assert any("Executive Summary" in m.value for m in at.markdown)
+
+
+def test_similar_papers_shown_in_expander(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _FakeResponse(200, _successful_payload()))
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    assert any("Related Paper" in m.value for m in at.markdown)
+
+
+def test_no_similar_papers_shows_placeholder(monkeypatch):
+    payload = _successful_payload()
+    payload["similar_papers"] = []
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _FakeResponse(200, payload))
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    assert any("No similar papers found" in m.value for m in at.markdown)
+
+
+def test_backend_error_shows_error_message(monkeypatch):
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda *a, **k: _FakeResponse(422, {"detail": "No recognizable sections found in this PDF."}),
+    )
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    assert len(at.error) == 1
+    assert "No recognizable sections" in at.error[0].value
+
+
+def test_request_error_shows_connection_error(monkeypatch):
+    def _raise(*a, **k):
+        raise httpx.RequestError("connection refused")
+
+    monkeypatch.setattr(httpx, "post", _raise)
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    assert len(at.error) == 1
+    assert "Could not reach the backend" in at.error[0].value
