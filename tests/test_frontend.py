@@ -55,6 +55,7 @@ def test_page_injects_report_styling():
     assert style_blocks
     assert "font-family" in style_blocks[0]
     assert "border-left" in style_blocks[0]  # section heading highlight
+    assert "prefers-color-scheme: dark" in style_blocks[0]
 
 
 def test_button_appears_after_file_upload():

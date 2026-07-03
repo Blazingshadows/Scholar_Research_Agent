@@ -5,6 +5,10 @@ import config
 
 st.set_page_config(page_title="AI Research Paper Skeptic Agent", layout="wide")
 
+# Table/heading colors are defined for both light and dark mode explicitly -
+# relying on inherited text color broke badly in dark mode: the light-mode
+# zebra-stripe background (#f7fafc, near-white) combined with Streamlit dark
+# theme's default white text produced invisible white-on-white table rows.
 st.markdown(
     """
     <style>
@@ -46,9 +50,35 @@ st.markdown(
     [data-testid="stMarkdownContainer"] td, .stMarkdown td {
         padding: 0.5rem 0.75rem;
         border-bottom: 1px solid #e2e8f0;
+        color: #1a202c;
     }
-    [data-testid="stMarkdownContainer"] tr:nth-child(even), .stMarkdown tr:nth-child(even) {
+    [data-testid="stMarkdownContainer"] tr:nth-child(even) td, .stMarkdown tr:nth-child(even) td {
         background-color: #f7fafc;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        [data-testid="stMarkdownContainer"] h2, .stMarkdown h2 {
+            background-color: #1a365d;
+            color: #eef2f7;
+            border-left-color: #63b3ed;
+        }
+        [data-testid="stMarkdownContainer"] h3, .stMarkdown h3 {
+            color: #63b3ed;
+            border-bottom-color: #4a5568;
+        }
+        [data-testid="stMarkdownContainer"] hr, .stMarkdown hr {
+            border-top-color: #4a5568;
+        }
+        [data-testid="stMarkdownContainer"] th, .stMarkdown th {
+            background-color: #1a365d;
+        }
+        [data-testid="stMarkdownContainer"] td, .stMarkdown td {
+            color: #e2e8f0;
+            border-bottom-color: #4a5568;
+        }
+        [data-testid="stMarkdownContainer"] tr:nth-child(even) td, .stMarkdown tr:nth-child(even) td {
+            background-color: #2d3748;
+        }
     }
     </style>
     """,
