@@ -3,7 +3,7 @@ import hashlib
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from orchestrator.graph import run_pipeline
-from parser.pdf_loader import extract_metadata, extract_raw_text
+from parser.pdf_loader import extract_lines_with_style, extract_metadata
 from parser.section_parser import parse_sections
 from schemas.working_memory import WorkingMemory
 
@@ -25,12 +25,12 @@ async def analyze_paper(file: UploadFile = File(...)) -> WorkingMemory:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
     try:
-        raw_text = extract_raw_text(pdf_bytes)
+        lines = extract_lines_with_style(pdf_bytes)
         metadata = extract_metadata(pdf_bytes)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Could not read PDF: {exc}") from exc
 
-    sections = parse_sections(raw_text)
+    sections = parse_sections(lines)
     if not sections:
         raise HTTPException(status_code=422, detail="No recognizable sections found in this PDF.")
 

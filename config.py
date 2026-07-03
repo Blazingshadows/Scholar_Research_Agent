@@ -34,3 +34,13 @@ LLM_FALLBACK_RETRIES = 1
 # so a paper with many sections/claims doesn't spawn unbounded threads or
 # burst past Gemini's per-minute rate limit any harder than necessary.
 MAX_PARALLEL_LLM_CALLS = 5
+
+# Section heading detection: a line is treated as a heading (in addition to
+# numbered/known-alias matches) if its font size is at least this many times
+# the document's own body-text baseline, or if it's bold and at least this
+# ratio. These are advisory ranges informed by common style-guide conventions
+# (e.g. IEEE/ACM headings typically run noticeably larger and/or bold relative
+# to body text), not hardcoded absolute pt values - real papers vary a lot in
+# formatting, so relative-to-the-paper's-own-body-text is what generalizes.
+HEADING_MIN_SIZE_RATIO = 1.15
+BOLD_HEADING_MIN_SIZE_RATIO = 1.0
