@@ -3,6 +3,7 @@ import streamlit as st
 
 import config
 from agents.report_agent import SECTION_SEPARATOR
+from app.frontend.report_pdf import markdown_to_pdf_bytes
 
 st.set_page_config(page_title="AI Research Paper Skeptic Agent", layout="wide")
 
@@ -116,11 +117,20 @@ if uploaded_file is not None and st.button("Analyze Paper"):
             else:
                 data = response.json()
                 report = data["final_report"]
+                paper_title = data["paper_metadata"].get("title", "Skepticism Report")
+
+                st.download_button(
+                    "Download Full Report as PDF",
+                    data=markdown_to_pdf_bytes(report, title=paper_title),
+                    file_name="skepticism_report.pdf",
+                    mime="application/pdf",
+                )
 
                 # Split into per-section expanders (collapsed by default,
                 # except Executive Summary) rather than one long wall of
                 # text, since the full report can run to several thousand
-                # words.
+                # words - the PDF download above has the complete linear
+                # version for readers who want to go through it end to end.
                 for section_markdown in report.split(SECTION_SEPARATOR):
                     title = _section_title(section_markdown)
                     with st.expander(title, expanded=(title == "Executive Summary")):

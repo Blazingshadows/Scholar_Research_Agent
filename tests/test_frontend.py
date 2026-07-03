@@ -98,6 +98,19 @@ def test_report_is_split_into_per_section_expanders(monkeypatch):
     assert "Main Claims" in labels
 
 
+def test_download_pdf_button_is_offered(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _FakeResponse(200, _successful_payload()))
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    download_buttons = at.get("download_button")
+    assert len(download_buttons) == 1
+    assert download_buttons[0].proto.label == "Download Full Report as PDF"
+
+
 def test_similar_papers_shown_in_expander(monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda *a, **k: _FakeResponse(200, _successful_payload()))
 
