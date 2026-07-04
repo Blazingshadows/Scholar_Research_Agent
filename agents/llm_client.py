@@ -2,6 +2,7 @@
 
 Routing: Gemini (primary) -> retried once -> local Qwen3 via Ollama (fallback).
 """
+
 import httpx
 
 import config

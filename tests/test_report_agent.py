@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from agents.report_agent import ReportAgent, SECTION_SEPARATOR
+from agents.report_agent import SECTION_SEPARATOR, ReportAgent
 from schemas.claim import Claim
 from schemas.enums import ClaimType, LimitationType, SupportStrength
 from schemas.evidence import Evidence
@@ -74,7 +74,12 @@ def test_evidence_mapping_table_shows_strength_and_missing_evidence(monkeypatch)
         Claim(id="claim_2", text="Claim B", section="abstract", claim_type=ClaimType.NOVELTY),
     ]
     evidence = [
-        Evidence(claim_id="claim_1", evidence_text="91.2% accuracy", source_section="results", support_strength=SupportStrength.STRONG)
+        Evidence(
+            claim_id="claim_1",
+            evidence_text="91.2% accuracy",
+            source_section="results",
+            support_strength=SupportStrength.STRONG,
+        )
     ]
     report = ReportAgent().generate_report({"title": "Test Paper"}, claims, evidence, [], [], [])
 
@@ -139,7 +144,9 @@ def test_exactly_two_llm_calls_for_narrative_sections(monkeypatch):
 
 def test_overall_assessment_prompt_grounded_in_provided_material(monkeypatch):
     calls = _llm_stub(monkeypatch)
-    claims = [Claim(id="claim_1", text="Our model improves accuracy", section="results", claim_type=ClaimType.PERFORMANCE)]
+    claims = [
+        Claim(id="claim_1", text="Our model improves accuracy", section="results", claim_type=ClaimType.PERFORMANCE)
+    ]
     limitations = [Limitation(type=LimitationType.POTENTIAL, description="Only one dataset")]
     questions = [ReviewerQuestion(question="Why no baseline?")]
 
@@ -157,7 +164,9 @@ def test_overall_assessment_prompt_grounded_in_provided_material(monkeypatch):
 
 def test_executive_summary_prompt_grounded_in_provided_material(monkeypatch):
     calls = _llm_stub(monkeypatch)
-    claims = [Claim(id="claim_1", text="Our model improves accuracy", section="results", claim_type=ClaimType.PERFORMANCE)]
+    claims = [
+        Claim(id="claim_1", text="Our model improves accuracy", section="results", claim_type=ClaimType.PERFORMANCE)
+    ]
     limitations = [Limitation(type=LimitationType.POTENTIAL, description="Only one dataset")]
 
     ReportAgent().generate_report({"title": "My Great Paper"}, claims, [], limitations, [], [])

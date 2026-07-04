@@ -1,5 +1,7 @@
 from typing import List
+
 from pydantic import BaseModel, Field
+
 from schemas.claim import Claim
 from schemas.limitation import Limitation
 from schemas.question import ReviewerQuestion

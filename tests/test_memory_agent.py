@@ -13,7 +13,9 @@ from schemas.similar_paper import SimilarPaper
 
 def test_store_analysis_delegates_to_long_term_memory(monkeypatch):
     stored = []
-    monkeypatch.setattr("agents.memory_agent.long_term_memory.store_analysis_record", lambda record: stored.append(record))
+    monkeypatch.setattr(
+        "agents.memory_agent.long_term_memory.store_analysis_record", lambda record: stored.append(record)
+    )
 
     record = AnalysisRecord(paper_id="paper_1", title="Test Paper", summary="A summary.")
     MemoryAgent().store_analysis(record)
@@ -56,7 +58,10 @@ def test_retrieve_similar_papers_includes_limitations_when_given(monkeypatch):
 
 
 def test_retrieve_similar_papers_works_without_limitations(monkeypatch):
-    monkeypatch.setattr("agents.memory_agent.long_term_memory.find_similar_papers", lambda query_text, exclude_paper_id=None, top_k=None: [])
+    monkeypatch.setattr(
+        "agents.memory_agent.long_term_memory.find_similar_papers",
+        lambda query_text, exclude_paper_id=None, top_k=None: [],
+    )
 
     results = MemoryAgent().retrieve_similar_papers({"title": "Test Paper"}, [])
 

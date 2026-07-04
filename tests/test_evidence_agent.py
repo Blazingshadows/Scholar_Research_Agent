@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from agents.evidence_agent import EvidenceAgent, NO_EVIDENCE_TEXT
+from agents.evidence_agent import NO_EVIDENCE_TEXT, EvidenceAgent
 from schemas.claim import Claim
 from schemas.enums import ClaimType, SupportStrength
 

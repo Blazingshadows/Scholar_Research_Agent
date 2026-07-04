@@ -32,14 +32,10 @@ SECTION_ALIASES: Dict[str, List[str]] = {
 }
 
 _ALIAS_TO_CANONICAL: Dict[str, str] = {
-    alias: canonical
-    for canonical, aliases in SECTION_ALIASES.items()
-    for alias in aliases
+    alias: canonical for canonical, aliases in SECTION_ALIASES.items() for alias in aliases
 }
 
-_HEADING_NUMBER_RE = re.compile(
-    r"^\s*(?:\d+(?:\.\d+)*|[IVX]+)(?=[\.\)\s]|$)[\.\)]?\s*"
-)
+_HEADING_NUMBER_RE = re.compile(r"^\s*(?:\d+(?:\.\d+)*|[IVX]+)(?=[\.\)\s]|$)[\.\)]?\s*")
 _MAX_HEADING_LENGTH = 60
 
 
@@ -110,9 +106,7 @@ def parse_sections(lines: List[StyledLine]) -> Dict[str, str]:
     baseline_size = _compute_body_baseline_size(lines)
 
     headings: List[Tuple[int, str]] = [
-        (idx, name)
-        for idx, line in enumerate(lines)
-        if (name := _resolve_heading(line, baseline_size))
+        (idx, name) for idx, line in enumerate(lines) if (name := _resolve_heading(line, baseline_size))
     ]
 
     sections: Dict[str, str] = {}

@@ -148,9 +148,7 @@ def test_handles_malformed_json_gracefully(monkeypatch):
 def test_handles_response_with_surrounding_commentary(monkeypatch):
     monkeypatch.setattr(
         "agents.claim_agent.llm_client.generate",
-        _mock_generate(
-            ['Here is the JSON:\n[{"text": "Claim with commentary", "claim_type": "performance"}]\nDone.']
-        ),
+        _mock_generate(['Here is the JSON:\n[{"text": "Claim with commentary", "claim_type": "performance"}]\nDone.']),
     )
     agent = ClaimAgent()
     claims = agent.extract_claims({"results": "text"})

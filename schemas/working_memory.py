@@ -1,5 +1,7 @@
 from typing import Any, Dict, List
+
 from pydantic import BaseModel, Field
+
 from schemas.claim import Claim
 from schemas.evidence import Evidence
 from schemas.limitation import Limitation

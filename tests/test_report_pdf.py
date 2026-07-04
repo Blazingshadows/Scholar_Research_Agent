@@ -23,7 +23,9 @@ def test_produces_valid_pdf_bytes():
 
 
 def test_title_and_content_are_rendered():
-    pdf_bytes = markdown_to_pdf_bytes("## Executive Summary\n\nOur model improves accuracy by 12%.", title="My Paper Report")
+    pdf_bytes = markdown_to_pdf_bytes(
+        "## Executive Summary\n\nOur model improves accuracy by 12%.", title="My Paper Report"
+    )
 
     text = _extract_all_text(pdf_bytes)
     assert "My Paper Report" in text

@@ -150,7 +150,14 @@ def test_prompt_includes_evidence_and_similar_papers(monkeypatch):
     monkeypatch.setattr("agents.skeptic_agent.llm_client.generate", fake_generate)
 
     claim = _claim()
-    evidence = [Evidence(claim_id="claim_1", evidence_text="91.2% accuracy shown", source_section="results", support_strength=SupportStrength.STRONG)]
+    evidence = [
+        Evidence(
+            claim_id="claim_1",
+            evidence_text="91.2% accuracy shown",
+            source_section="results",
+            support_strength=SupportStrength.STRONG,
+        )
+    ]
     similar_papers = [SimilarPaper(paper_id="p1", title="Related Transformer Work", similarity_score=0.82)]
 
     SkepticAgent().analyze([claim], evidence, similar_papers)

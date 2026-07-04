@@ -87,6 +87,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+
 def _section_title(section_markdown: str) -> str:
     first_line = section_markdown.strip().splitlines()[0] if section_markdown.strip() else ""
     return first_line.lstrip("#").strip() or "Report Section"

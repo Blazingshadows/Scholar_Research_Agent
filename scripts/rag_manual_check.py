@@ -14,6 +14,7 @@ rather than just producing plausible-sounding hallucinations.
 Run directly:
     ./venv/Scripts/python.exe scripts/rag_manual_check.py
 """
+
 import sys
 from pathlib import Path
 

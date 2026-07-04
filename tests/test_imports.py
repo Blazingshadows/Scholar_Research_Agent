@@ -89,11 +89,11 @@ def test_import_parser_section():
 
 
 def test_import_schemas_modules():
-    import schemas.enums
+    import schemas.analysis_record
     import schemas.claim
+    import schemas.enums
     import schemas.evidence
     import schemas.limitation
     import schemas.question
     import schemas.similar_paper
-    import schemas.analysis_record
     import schemas.working_memory

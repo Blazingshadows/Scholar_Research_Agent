@@ -85,7 +85,12 @@ class ReportAgent:
         # concurrently instead of paying for both sequentially.
         with ThreadPoolExecutor(max_workers=2) as executor:
             executive_summary_future = executor.submit(
-                self._executive_summary_section, paper_metadata, claims_block, evidence_block, limitations_block, questions_block
+                self._executive_summary_section,
+                paper_metadata,
+                claims_block,
+                evidence_block,
+                limitations_block,
+                questions_block,
             )
             overall_assessment_future = executor.submit(
                 self._overall_assessment_section, claims_block, evidence_block, limitations_block, questions_block
@@ -137,7 +142,7 @@ class ReportAgent:
     def _limitations_block_text(limitations: List[Limitation]) -> str:
         if not limitations:
             return "None"
-        return "\n".join(f"- [{l.type.value}] {l.description}" for l in limitations)
+        return "\n".join(f"- [{lim.type.value}] {lim.description}" for lim in limitations)
 
     @staticmethod
     def _questions_block_text(questions: List[ReviewerQuestion]) -> str:
@@ -197,7 +202,8 @@ class ReportAgent:
 
         header = "| Type | Description | Related Claim |\n|---|---|---|"
         rows = [
-            f"| {l.type.value.title()} | {cls._cell(l.description)} | {l.related_claim or '-'} |" for l in limitations
+            f"| {lim.type.value.title()} | {cls._cell(lim.description)} | {lim.related_claim or '-'} |"
+            for lim in limitations
         ]
         return "## Limitations\n\n" + "\n".join([header, *rows])
 

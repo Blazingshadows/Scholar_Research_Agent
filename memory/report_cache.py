@@ -5,6 +5,7 @@ single responsibility is similarity retrieval for skepticism context. This
 cache exists purely so re-analyzing the same paper doesn't re-run the
 (expensive, LLM-call-heavy) pipeline from scratch.
 """
+
 import json
 from typing import Optional
 

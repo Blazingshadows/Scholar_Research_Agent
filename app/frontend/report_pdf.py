@@ -4,6 +4,7 @@ Uses PyMuPDF's Story API (already a project dependency) rather than adding a
 heavier HTML-to-PDF stack like weasyprint, which needs system-level
 Cairo/Pango libraries that are awkward to install on Windows.
 """
+
 import io
 
 import fitz

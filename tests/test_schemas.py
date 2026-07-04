@@ -6,17 +6,17 @@ from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from schemas.enums import ClaimType, LimitationType, SupportStrength
+from schemas.analysis_record import AnalysisRecord
 from schemas.claim import Claim
+from schemas.enums import ClaimType, LimitationType, SupportStrength
 from schemas.evidence import Evidence
 from schemas.limitation import Limitation
 from schemas.question import ReviewerQuestion
 from schemas.similar_paper import SimilarPaper
-from schemas.analysis_record import AnalysisRecord
 from schemas.working_memory import WorkingMemory
 
-
 # --- Enums ---
+
 
 def test_claim_type_values():
     assert ClaimType.PERFORMANCE == "performance"
@@ -37,6 +37,7 @@ def test_limitation_type_values():
 
 
 # --- Claim ---
+
 
 def test_claim_instantiation():
     claim = Claim(
@@ -62,6 +63,7 @@ def test_claim_rejects_invalid_type():
 
 
 # --- Evidence ---
+
 
 def test_evidence_instantiation():
     ev = Evidence(
@@ -96,6 +98,7 @@ def test_evidence_rejects_invalid_strength():
 
 # --- Limitation ---
 
+
 def test_limitation_instantiation():
     lim = Limitation(
         type=LimitationType.POTENTIAL,
@@ -119,6 +122,7 @@ def test_limitation_rejects_invalid_type():
 
 # --- ReviewerQuestion ---
 
+
 def test_question_instantiation():
     q = ReviewerQuestion(
         question="Why were stronger baselines omitted?",
@@ -134,6 +138,7 @@ def test_question_related_claim_optional():
 
 
 # --- SimilarPaper ---
+
 
 def test_similar_paper_instantiation():
     sp = SimilarPaper(
@@ -159,6 +164,7 @@ def test_similar_paper_boundary_values():
 
 
 # --- AnalysisRecord ---
+
 
 def test_analysis_record_defaults():
     record = AnalysisRecord(
@@ -196,6 +202,7 @@ def test_analysis_record_default_factory_isolation():
 
 
 # --- WorkingMemory ---
+
 
 def test_working_memory_all_defaults():
     wm = WorkingMemory()

@@ -150,8 +150,12 @@ def test_analyze_502_shows_both_primary_and_fallback_failures(monkeypatch):
 
     import agents.llm_client as llm_client
 
-    monkeypatch.setattr(llm_client, "_call_primary", lambda prompt: (_ for _ in ()).throw(RuntimeError("gemini quota exceeded")))
-    monkeypatch.setattr(llm_client, "_call_fallback", lambda prompt: (_ for _ in ()).throw(RuntimeError("ollama unreachable")))
+    monkeypatch.setattr(
+        llm_client, "_call_primary", lambda prompt: (_ for _ in ()).throw(RuntimeError("gemini quota exceeded"))
+    )
+    monkeypatch.setattr(
+        llm_client, "_call_fallback", lambda prompt: (_ for _ in ()).throw(RuntimeError("ollama unreachable"))
+    )
 
     pdf_bytes = _make_pdf_bytes(SAMPLE_TEXT)
     response = client.post("/analyze", files={"file": ("paper.pdf", pdf_bytes, "application/pdf")})

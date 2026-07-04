@@ -201,7 +201,10 @@ def test_bold_same_size_heading_detected_without_size_increase():
     lines = extract_lines_with_style(data)
     sections = parse_sections(lines)
 
-    assert sections["some novel heading"] == "Body text under the heading.\nMore normal body text to establish the baseline."
+    assert (
+        sections["some novel heading"]
+        == "Body text under the heading.\nMore normal body text to establish the baseline."
+    )
 
 
 def test_marginal_font_size_difference_does_not_trigger_false_positive():
