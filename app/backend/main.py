@@ -2,12 +2,18 @@ import hashlib
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
+from agents.chatbot_agent import ChatbotAgent
+from agents.llm_client import LLMError
+from memory import chat_session
+from memory.report_cache import get_cached_result
 from orchestrator.graph import run_pipeline
 from parser.pdf_loader import extract_lines_with_style, extract_metadata
 from parser.section_parser import parse_sections
+from schemas.chat import ChatAnswer, ChatMessage, ChatRequest
 from schemas.working_memory import WorkingMemory
 
 app = FastAPI(title="AI Research Paper Skeptic Agent")
+chatbot_agent = ChatbotAgent()
 
 
 @app.get("/health")
@@ -46,3 +52,20 @@ async def analyze_paper(file: UploadFile = File(...)) -> WorkingMemory:
         return run_pipeline(paper_metadata, sections)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Analysis pipeline failed: {exc}") from exc
+
+
+@app.post("/chat", response_model=ChatAnswer)
+def chat(request: ChatRequest) -> ChatAnswer:
+    cached = get_cached_result(request.paper_id)
+    if cached is None:
+        raise HTTPException(status_code=404, detail="Paper not yet analyzed.")
+
+    history = chat_session.get_history(request.paper_id)
+    try:
+        answer = chatbot_agent.answer_question(request.paper_id, request.question, cached.final_report, history)
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=f"Chat failed: {exc}") from exc
+
+    chat_session.append_message(request.paper_id, ChatMessage(role="user", content=request.question))
+    chat_session.append_message(request.paper_id, ChatMessage(role="assistant", content=answer.answer))
+    return answer

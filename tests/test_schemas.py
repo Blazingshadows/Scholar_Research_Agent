@@ -7,6 +7,7 @@ from pydantic import ValidationError
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from schemas.analysis_record import AnalysisRecord
+from schemas.chat import ChatAnswer, ChatMessage, ChatRequest
 from schemas.claim import Claim
 from schemas.enums import ClaimType, LimitationType, SupportStrength
 from schemas.evidence import Evidence
@@ -264,3 +265,29 @@ def test_working_memory_round_trip():
     wm2 = WorkingMemory(**data)
     assert wm2.claims[0].id == "c1"
     assert wm2.claims[0].claim_type == ClaimType.PRACTICAL_IMPACT
+
+
+# --- Chat ---
+
+
+def test_chat_message_instantiation():
+    msg = ChatMessage(role="user", content="What is the baseline?")
+    assert msg.role == "user"
+    assert msg.content == "What is the baseline?"
+
+
+def test_chat_request_instantiation():
+    req = ChatRequest(paper_id="paper_1", question="What is the baseline?")
+    assert req.paper_id == "paper_1"
+    assert req.question == "What is the baseline?"
+
+
+def test_chat_answer_instantiation():
+    answer = ChatAnswer(answer="It was a linear model.", sources=["chunk text"])
+    assert answer.answer == "It was a linear model."
+    assert answer.sources == ["chunk text"]
+
+
+def test_chat_answer_requires_sources():
+    with pytest.raises(ValidationError):
+        ChatAnswer(answer="It was a linear model.")

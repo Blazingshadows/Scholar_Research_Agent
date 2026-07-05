@@ -8,10 +8,12 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import memory.chat_session as chat_session
 import memory.long_term_memory as long_term_memory
 import memory.report_cache as report_cache
 import rag.retrieval as retrieval
 from app.backend.main import app
+from schemas.working_memory import WorkingMemory
 
 TOPIC_WORDS = ["accuracy", "dataset", "baseline", "transformer"]
 
@@ -192,3 +194,81 @@ def test_reuploading_same_pdf_is_served_from_cache_without_llm_calls(monkeypatch
 
     assert second.status_code == 200
     assert second.json()["final_report"] == first.json()["final_report"]
+
+
+def test_chat_returns_404_for_unanalyzed_paper(monkeypatch):
+    _use_fake_cache(monkeypatch)
+
+    response = client.post("/chat", json={"paper_id": "unknown_paper", "question": "What is this about?"})
+
+    assert response.status_code == 404
+
+
+def test_chat_answers_grounded_in_cached_report(monkeypatch):
+    _use_fake_backends(monkeypatch)
+    chat_session._history.clear()
+
+    report_cache.store_result(
+        "paper_1",
+        WorkingMemory(
+            paper_metadata={"paper_id": "paper_1", "title": "Test Paper"},
+            final_report="## Executive Summary\n\nSummary.\n\n---\n\n## Overall Assessment\n\nWeak evidence overall.",
+        ),
+    )
+    monkeypatch.setattr("rag.retrieval.retrieve_relevant_chunks", lambda paper_id, query, top_k=None: [])
+    monkeypatch.setattr("agents.llm_client.generate", lambda prompt: "The evidence is weak because of a small sample.")
+
+    response = client.post("/chat", json={"paper_id": "paper_1", "question": "Why is the evidence weak?"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"] == "The evidence is weak because of a small sample."
+    assert body["sources"] == []
+
+
+def test_chat_appends_to_session_history(monkeypatch):
+    _use_fake_backends(monkeypatch)
+    chat_session._history.clear()
+
+    report_cache.store_result(
+        "paper_2",
+        WorkingMemory(
+            paper_metadata={"paper_id": "paper_2", "title": "Test Paper"},
+            final_report="## Overall Assessment\n\nSome assessment.",
+        ),
+    )
+    monkeypatch.setattr("rag.retrieval.retrieve_relevant_chunks", lambda paper_id, query, top_k=None: [])
+    monkeypatch.setattr("agents.llm_client.generate", lambda prompt: "An answer.")
+
+    client.post("/chat", json={"paper_id": "paper_2", "question": "A question?"})
+
+    history = chat_session.get_history("paper_2")
+    assert [m.role for m in history] == ["user", "assistant"]
+    assert history[0].content == "A question?"
+    assert history[1].content == "An answer."
+
+
+def test_chat_returns_502_on_llm_failure(monkeypatch):
+    # Deliberately does not use _use_fake_backends: that stubs
+    # agents.llm_client.generate wholesale, which would bypass the real
+    # retry/fallback logic this test is exercising.
+    _use_fake_cache(monkeypatch)
+    chat_session._history.clear()
+
+    report_cache.store_result(
+        "paper_3",
+        WorkingMemory(
+            paper_metadata={"paper_id": "paper_3", "title": "Test Paper"},
+            final_report="## Overall Assessment\n\nSome assessment.",
+        ),
+    )
+    monkeypatch.setattr("rag.retrieval.retrieve_relevant_chunks", lambda paper_id, query, top_k=None: [])
+
+    import agents.llm_client as llm_client
+
+    monkeypatch.setattr(llm_client, "_call_primary", lambda prompt: (_ for _ in ()).throw(RuntimeError("quota")))
+    monkeypatch.setattr(llm_client, "_call_fallback", lambda prompt: (_ for _ in ()).throw(RuntimeError("unreachable")))
+
+    response = client.post("/chat", json={"paper_id": "paper_3", "question": "A question?"})
+
+    assert response.status_code == 502

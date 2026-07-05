@@ -164,3 +164,55 @@ def test_request_error_shows_connection_error(monkeypatch):
 
     assert len(at.error) == 1
     assert "Could not reach the backend" in at.error[0].value
+
+
+def test_chat_expander_appears_after_analysis(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _FakeResponse(200, _successful_payload()))
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    labels = [e.label for e in at.expander]
+    assert "Ask about this paper" in labels
+
+
+def test_asking_a_question_renders_the_answer(monkeypatch):
+    def _fake_post(url, *args, **kwargs):
+        if url.endswith("/analyze"):
+            return _FakeResponse(200, _successful_payload())
+        return _FakeResponse(200, {"answer": "The baseline was a linear model.", "sources": []})
+
+    monkeypatch.setattr(httpx, "post", _fake_post)
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    at.text_input[0].set_value("What was the baseline?").run()
+    at.button(key="chat_submit_paper_1").click().run()
+
+    assert len(at.exception) == 0
+    assert any("The baseline was a linear model." in m.value for m in at.markdown)
+
+
+def test_chat_backend_error_shows_error_message(monkeypatch):
+    def _fake_post(url, *args, **kwargs):
+        if url.endswith("/analyze"):
+            return _FakeResponse(200, _successful_payload())
+        return _FakeResponse(404, {"detail": "Paper not yet analyzed."})
+
+    monkeypatch.setattr(httpx, "post", _fake_post)
+
+    at = AppTest.from_file(APP_PATH)
+    at.run()
+    _upload_and_run(at)
+    at.button[0].click().run()
+
+    at.text_input[0].set_value("What was the baseline?").run()
+    at.button(key="chat_submit_paper_1").click().run()
+
+    assert len(at.error) == 1
+    assert "Paper not yet analyzed" in at.error[0].value

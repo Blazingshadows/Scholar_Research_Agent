@@ -116,34 +116,73 @@ if uploaded_file is not None and st.button("Analyze Paper"):
                     detail = response.text
                 st.error(f"Analysis failed ({response.status_code}): {detail}")
             else:
-                data = response.json()
-                report = data["final_report"]
-                paper_title = data["paper_metadata"].get("title", "Skepticism Report")
+                # Stashed in session_state (not just a local variable) so the
+                # report and chat thread below still render after a rerun
+                # triggered by the chat form, when this button is no longer
+                # the thing that was clicked.
+                st.session_state.analysis_result = response.json()
 
-                st.download_button(
-                    "Download Full Report as PDF",
-                    data=markdown_to_pdf_bytes(report, title=paper_title),
-                    file_name="skepticism_report.pdf",
-                    mime="application/pdf",
+if "analysis_result" in st.session_state:
+    data = st.session_state.analysis_result
+    report = data["final_report"]
+    paper_id = data["paper_metadata"]["paper_id"]
+    paper_title = data["paper_metadata"].get("title", "Skepticism Report")
+
+    st.download_button(
+        "Download Full Report as PDF",
+        data=markdown_to_pdf_bytes(report, title=paper_title),
+        file_name="skepticism_report.pdf",
+        mime="application/pdf",
+    )
+
+    # Split into per-section expanders (collapsed by default, except
+    # Executive Summary) rather than one long wall of text, since the full
+    # report can run to several thousand words - the PDF download above has
+    # the complete linear version for readers who want to go through it end
+    # to end.
+    for section_markdown in report.split(SECTION_SEPARATOR):
+        title = _section_title(section_markdown)
+        with st.expander(title, expanded=(title == "Executive Summary")):
+            st.markdown(section_markdown)
+
+    similar_papers = data.get("similar_papers", [])
+    with st.expander(f"Similar Papers Found ({len(similar_papers)})"):
+        if similar_papers:
+            for paper in similar_papers:
+                st.write(f"- **{paper['title']}** (similarity: {paper['similarity_score']:.2f})")
+        else:
+            st.write("No similar papers found in long-term memory yet.")
+
+    with st.expander("Raw Analysis Data (JSON)"):
+        st.json(data)
+
+    if "chat_threads" not in st.session_state:
+        st.session_state.chat_threads = {}
+    thread = st.session_state.chat_threads.setdefault(paper_id, [])
+
+    with st.expander("Ask about this paper"):
+        for message in thread:
+            st.markdown(f"**{message['role'].title()}:** {message['content']}")
+
+        question = st.text_input("Your question", key=f"chat_question_{paper_id}")
+        if st.button("Ask", key=f"chat_submit_{paper_id}") and question:
+            try:
+                chat_response = httpx.post(
+                    f"{config.BACKEND_URL}/chat",
+                    json={"paper_id": paper_id, "question": question},
+                    timeout=120,
                 )
-
-                # Split into per-section expanders (collapsed by default,
-                # except Executive Summary) rather than one long wall of
-                # text, since the full report can run to several thousand
-                # words - the PDF download above has the complete linear
-                # version for readers who want to go through it end to end.
-                for section_markdown in report.split(SECTION_SEPARATOR):
-                    title = _section_title(section_markdown)
-                    with st.expander(title, expanded=(title == "Executive Summary")):
-                        st.markdown(section_markdown)
-
-                similar_papers = data.get("similar_papers", [])
-                with st.expander(f"Similar Papers Found ({len(similar_papers)})"):
-                    if similar_papers:
-                        for paper in similar_papers:
-                            st.write(f"- **{paper['title']}** (similarity: {paper['similarity_score']:.2f})")
-                    else:
-                        st.write("No similar papers found in long-term memory yet.")
-
-                with st.expander("Raw Analysis Data (JSON)"):
-                    st.json(data)
+            except httpx.RequestError as exc:
+                st.error(f"Could not reach the backend: {exc}")
+            else:
+                if chat_response.status_code != 200:
+                    try:
+                        detail = chat_response.json().get("detail", chat_response.text)
+                    except ValueError:
+                        detail = chat_response.text
+                    st.error(f"Chat failed ({chat_response.status_code}): {detail}")
+                else:
+                    answer = chat_response.json()["answer"]
+                    thread.append({"role": "user", "content": question})
+                    thread.append({"role": "assistant", "content": answer})
+                    st.rerun()
