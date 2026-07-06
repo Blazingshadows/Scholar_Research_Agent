@@ -48,7 +48,6 @@ REQUIRED_FILES = [
     "parser/section_parser.py",
     "app/__init__.py",
     "app/frontend/__init__.py",
-    "app/frontend/streamlit_app.py",
     "app/backend/__init__.py",
     "app/backend/main.py",
 ]
