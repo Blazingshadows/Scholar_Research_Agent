@@ -5,7 +5,7 @@ import fitz
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.frontend.report_pdf import markdown_to_pdf_bytes
+from app.backend.report_pdf import markdown_to_pdf_bytes
 
 
 def _extract_all_text(pdf_bytes: bytes) -> str:
