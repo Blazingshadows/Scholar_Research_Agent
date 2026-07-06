@@ -1,9 +1,13 @@
 import hashlib
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 
+import config
 from agents.chatbot_agent import ChatbotAgent
 from agents.llm_client import LLMError
+from app.backend.report_pdf import markdown_to_pdf_bytes
 from memory import chat_session
 from memory.report_cache import get_cached_result
 from orchestrator.graph import run_pipeline
@@ -13,6 +17,12 @@ from schemas.chat import ChatAnswer, ChatMessage, ChatRequest
 from schemas.working_memory import WorkingMemory
 
 app = FastAPI(title="AI Research Paper Skeptic Agent")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[config.FRONTEND_ORIGIN],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 chatbot_agent = ChatbotAgent()
 
 
@@ -69,3 +79,14 @@ def chat(request: ChatRequest) -> ChatAnswer:
     chat_session.append_message(request.paper_id, ChatMessage(role="user", content=request.question))
     chat_session.append_message(request.paper_id, ChatMessage(role="assistant", content=answer.answer))
     return answer
+
+
+@app.get("/report/{paper_id}/pdf")
+def report_pdf(paper_id: str) -> Response:
+    cached = get_cached_result(paper_id)
+    if cached is None:
+        raise HTTPException(status_code=404, detail="Paper not yet analyzed.")
+
+    title = cached.paper_metadata.get("title") or "Skepticism Report"
+    pdf_bytes = markdown_to_pdf_bytes(cached.final_report, title=title)
+    return Response(content=pdf_bytes, media_type="application/pdf")

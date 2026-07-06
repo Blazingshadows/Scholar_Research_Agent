@@ -3,7 +3,7 @@
 Ephemeral UX-continuity data, not an analysis artifact worth cross-session
 persistence - deliberately not a third Chroma collection alongside
 report_cache.py and long_term_memory.py, each of which is single-purpose.
-Lost on process restart, matching Streamlit's own session-lifecycle today.
+Lost on process restart, matching the frontend's own session lifecycle.
 """
 
 from typing import Dict, List

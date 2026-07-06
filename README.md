@@ -362,7 +362,8 @@ This ensures that critiques remain grounded in the paper itself.
 
 ### Frontend
 
-- Streamlit
+- Next.js
+- Tailwind CSS
 
 ### Backend
 
