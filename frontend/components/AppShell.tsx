@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { analyzePaper, ApiError, askQuestion } from "@/lib/api";
 import type { ChatMessage, WorkingMemory } from "@/lib/types";
 import ChatPanel from "./ChatPanel";
@@ -21,6 +21,10 @@ export default function AppShell() {
   const [error, setError] = useState<string | null>(null);
   const [chatThread, setChatThread] = useState<ChatMessage[]>([]);
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   async function handleAnalyze() {
     if (!file) return;
